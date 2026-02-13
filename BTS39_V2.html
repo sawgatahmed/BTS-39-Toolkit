@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BTS-39: Last Leg Toolkit</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        [x-cloak] { display: none !important; }
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    </style>
+
+    <!-- Application Logic -->
+    <script>
+        function toolkitApp() {
+            return {
+                activeTab: 'risk_profile',
+                filterCategory: 'All',
+                riskFactors: {
+                    distance: 5,
+                    time: 'Late (11PM-2AM)',
+                    transit_leg: false, // "Sobering up fallacy"
+                    rideshare: false
+                },
+                navItems: [
+                    { id: 'risk_profile', label: 'Risk Profile Overview', icon: 'activity' },
+                    { id: 'strategies', label: 'Strategies', icon: 'layers' },
+                    { id: 'compare', label: 'Compare Strategies', icon: 'bar-chart-2' },
+                    { id: 'resources', label: 'Resource Library', icon: 'library' },
+                    { id: 'implementation', label: 'Implementation Guide', icon: 'clipboard-list' },
+                    { id: 'about', label: 'About', icon: 'info' },
+                    { id: 'how_to_use', label: 'How to Use', icon: 'book-open' }
+                ],
+                // Data derived from Table 1 and Figure 14 of Task 2 TM
+                strategies: [
+                    { 
+                        id: 1, 
+                        title: 'Discounted Rideshare Codes', 
+                        category: 'Partnership', 
+                        type: 'Quick Win',
+                        impact: 3.95, 
+                        feasibility: 3.49, 
+                        adoption: '31%',
+                        cost: '$$', 
+                        description: 'Subsidized vouchers for last-mile travel from transit hubs. Highest impact strategy identified in survey.', 
+                        tags: ['High Impact', 'Urban/Suburban'] 
+                    },
+                    { 
+                        id: 2, 
+                        title: 'Awareness Campaigns', 
+                        category: 'Education', 
+                        type: 'Fill-in',
+                        impact: 2.84, 
+                        feasibility: 4.15, 
+                        adoption: '72%',
+                        cost: '$', 
+                        description: 'Broad messaging to discourage driving. Highly feasible and widely adopted, but lower direct impact on behavior.', 
+                        tags: ['High Feasibility', 'Prevention'] 
+                    },
+                    { 
+                        id: 3, 
+                        title: 'Targeted DUI Enforcement', 
+                        category: 'Enforcement', 
+                        type: 'Quick Win',
+                        impact: 3.58, 
+                        feasibility: 3.48, 
+                        adoption: '28%',
+                        cost: '$$', 
+                        description: 'Saturation patrols near transit hubs and park-and-rides during late-night windows (11PM-2AM).', 
+                        tags: ['High Impact', 'Deterrence'] 
+                    },
+                    { 
+                        id: 4, 
+                        title: 'Late-Night Transit Extension', 
+                        category: 'Policy', 
+                        type: 'Major Project',
+                        impact: 3.10, 
+                        feasibility: 2.49, 
+                        adoption: '10%',
+                        cost: '$$$$', 
+                        description: 'Extending fixed-route service hours. Effective, but constrained by high costs and staffing shortages.', 
+                        tags: ['Structural', 'Long-term'] 
+                    },
+                    { 
+                        id: 5, 
+                        title: 'Public-Private Partnerships', 
+                        category: 'Partnership', 
+                        type: 'Quick Win',
+                        impact: 3.24, 
+                        feasibility: 3.43, 
+                        adoption: '56%',
+                        cost: '$$', 
+                        description: 'Collaborations with venues or private shuttles to cover the last leg gap.', 
+                        tags: ['Collaborative', 'Scalable'] 
+                    },
+                    { 
+                        id: 6, 
+                        title: 'Station Area Signage', 
+                        category: 'Education', 
+                        type: 'Fill-in',
+                        impact: 2.26, 
+                        feasibility: 3.62, 
+                        adoption: '28%',
+                        cost: '$', 
+                        description: 'Point-of-decision messaging at parking lots reminding users that "short drives" are not safe.', 
+                        tags: ['Low Cost', 'Nudging'] 
+                    }
+                ],
+                steps: [
+                    { title: 'Data & Hotspot Analysis', content: 'Agencies currently rely on reactive crash data. Move to proactive analysis by mapping "Last Leg" hubs: Entertainment Districts, Park-and-Ride lots, and Commuter Rail stations.', action: 'Use the "Data Collection Tool" in the Resource Library.', open: true },
+                    { title: 'Build Multi-Sector Partnerships', content: 'Survey findings indicate partnerships are a top resource need. Convene law enforcement, transit agencies, and venue owners.', action: 'Download the "Partnership Guide" template.', open: false },
+                    { title: 'Select Context-Sensitive Strategy', content: 'Use the "Compare Strategies" tool. For rural areas, focus on shuttles/partnerships. For urban hubs, prioritize rideshare subsidies.', action: 'Select a "Quick Win" strategy to pilot.', open: false },
+                    { title: 'Address the "Sobering Up" Fallacy', content: 'Stakeholder interviews highlighted a dangerous belief that transit rides "sober up" passengers. Counter this with targeted education.', action: 'Deploy "Point-of-Decision" signage assets.', open: false }
+                ],
+                
+                get filteredStrategies() {
+                    if (this.filterCategory === 'All') return this.strategies;
+                    return this.strategies.filter(s => s.category === this.filterCategory);
+                },
+
+                calculateRisk() {
+                    let baseRisk = 15;
+                    
+                    // Distance factor (Interviewees noted risk even for short drives)
+                    baseRisk += (this.riskFactors.distance * 2.5);
+                    
+                    // Time factor (Survey Fig 12: Weekend nights/Late evening highest risk)
+                    if (this.riskFactors.time === 'Late (11PM-2AM)') baseRisk += 40;
+                    if (this.riskFactors.time === 'Event/Holiday') baseRisk += 50;
+
+                    // "Sobering Up Fallacy" (Interview finding: people think transit ride helps)
+                    // Paradoxically increases behavioral risk because they feel safe to drive
+                    if (this.riskFactors.transit_leg) baseRisk += 15;
+
+                    // Rideshare factor (Strong mitigation)
+                    if (this.riskFactors.rideshare) baseRisk -= 60;
+
+                    return Math.min(Math.max(baseRisk, 5), 98);
+                },
+
+                calculateRiskColor() {
+                    const risk = this.calculateRisk();
+                    if (risk < 40) return 'text-emerald-500';
+                    if (risk < 70) return 'text-yellow-500';
+                    return 'text-red-600';
+                },
+
+                calculateRiskBarColor() {
+                    const risk = this.calculateRisk();
+                    if (risk < 40) return 'bg-emerald-500';
+                    if (risk < 70) return 'bg-yellow-500';
+                    return 'bg-red-600';
+                },
+                
+                toggleStep(index) {
+                    this.steps[index].open = !this.steps[index].open;
+                },
+
+                init() {
+                    this.$nextTick(() => {
+                        if (window.lucide) lucide.createIcons();
+                        this.initCharts();
+                    });
+                    
+                    this.$watch('activeTab', (val) => {
+                        this.$nextTick(() => {
+                            if (window.lucide) lucide.createIcons();
+                            if (val === 'risk_profile') this.initCharts();
+                            if (val === 'compare') {
+                                this.initMatrixChart();
+                                // this.initSelectedComparisonChart();
+                            }
+                        });
+                    });
+                },
+
+                initCharts() {
+                    const ctx = document.getElementById('riskChart');
+                    if(ctx) {
+                        if (this.riskChartInstance) this.riskChartInstance.destroy();
+
+                        // Data based on Survey Fig 7 & 11 (Contributing Factors/Locations)
+                        this.riskChartInstance = new Chart(ctx, {
+                            type: 'doughnut',
+                            data: {
+                                labels: ['Entertainment Districts', 'Park-and-Ride Lots', 'Commuter Stations', 'Airports/Other'],
+                                datasets: [{
+                                    data: [45, 14, 9, 22], // Based on Fig 11 counts
+                                    backgroundColor: ['#3b82f6', '#6366f1', '#8b5cf6', '#cbd5e1'],
+                                    borderWidth: 0
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: {
+                                    legend: { position: 'right' },
+                                    title: { display: true, text: 'Top Last-Leg Risk Locations' }
+                                }
+                            }
+                        });
+                    }
+                },
+
+                initMatrixChart() {
+                    const ctx = document.getElementById('matrixChart');
+                    if(ctx) {
+                        if (this.matrixChartInstance) this.matrixChartInstance.destroy();
+
+                        // Scatter plot recreating Figure 14 from PDF
+                        const dataPoints = this.strategies.map(s => ({
+                            x: s.feasibility,
+                            y: s.impact,
+                            r: 8 + (parseInt(s.adoption) / 5), // Radius based on adoption
+                            strategy: s.title,
+                            type: s.type
+                        }));
+
+                        this.matrixChartInstance = new Chart(ctx, {
+                            type: 'bubble',
+                            data: {
+                                datasets: [{
+                                    label: 'Intervention Strategies',
+                                    data: dataPoints,
+                                    backgroundColor: dataPoints.map(d => {
+                                        if (d.type === 'Quick Win') return 'rgba(16, 185, 129, 0.6)'; // Green
+                                        if (d.type === 'Major Project') return 'rgba(59, 130, 246, 0.6)'; // Blue
+                                        return 'rgba(107, 114, 128, 0.6)'; // Gray
+                                    }),
+                                    borderColor: dataPoints.map(d => {
+                                        if (d.type === 'Quick Win') return 'rgb(16, 185, 129)';
+                                        if (d.type === 'Major Project') return 'rgb(59, 130, 246)';
+                                        return 'rgb(107, 114, 128)';
+                                    }),
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                scales: {
+                                    x: { 
+                                        min: 1, max: 5, 
+                                        title: { display: true, text: 'Feasibility (Low to High)' },
+                                        grid: { color: '#e2e8f0' }
+                                    },
+                                    y: { 
+                                        min: 1, max: 5, 
+                                        title: { display: true, text: 'Impact (Low to High)' },
+                                        grid: { color: '#e2e8f0' }
+                                    }
+                                },
+                                plugins: {
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(context) {
+                                                return context.raw.strategy;
+                                            }
+                                        }
+                                    },
+                                    annotation: {
+                                        annotations: {
+                                            line1: {
+                                                type: 'line', yMin: 3, yMax: 3, borderColor: '#94a3b8', borderWidth: 1, borderDash: [5, 5]
+                                            },
+                                            line2: {
+                                                type: 'line', xMin: 3, xMax: 3, borderColor: '#94a3b8', borderWidth: 1, borderDash: [5, 5]
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Alpine.js (Deferred) -->
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex overflow-hidden" x-data="toolkitApp()">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-slate-900 text-white flex flex-col shadow-xl z-20 flex-shrink-0">
+        <div class="p-6 border-b border-slate-700">
+            <h1 class="text-xl font-bold tracking-tight text-blue-400">BTS-39 Toolkit</h1>
+            <p class="text-xs text-slate-400 mt-1">Reducing Substance-Impaired Driving</p>
+            <div class="mt-2 text-[10px] uppercase tracking-wider font-semibold bg-blue-900 text-blue-200 py-1 px-2 rounded inline-block">Last Leg of Journey</div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <template x-for="item in navItems" :key="item.id">
+                    <li>
+                        <button 
+                            @click="activeTab = item.id"
+                            class="w-full text-left px-6 py-3 text-sm font-medium transition-colors duration-200 flex items-center gap-3"
+                            :class="activeTab === item.id ? 'bg-blue-600 text-white border-r-4 border-blue-300' : 'text-slate-400 hover:bg-slate-800 hover:text-white'"
+                        >
+                            <i :data-lucide="item.icon" class="w-5 h-5"></i>
+                            <span x-text="item.label"></span>
+                        </button>
+                    </li>
+                </template>
+            </ul>
+        </nav>
+
+        <div class="p-4 bg-slate-800 border-t border-slate-700">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-yellow-500 flex items-center justify-center font-bold text-xs text-slate-900">TRB</div>
+                <div>
+                    <p class="text-xs font-semibold">BTSCRP</p>
+                    <p class="text-[10px] text-slate-400">Transportation Research Board</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+        
+        <!-- Header -->
+        <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-8 shadow-sm z-10 flex-shrink-0">
+            <h2 class="text-lg font-semibold text-slate-700" x-text="navItems.find(i => i.id === activeTab).label"></h2>
+            <div class="flex items-center gap-4">
+                <button class="px-3 py-1.5 text-xs font-medium bg-blue-50 text-blue-600 rounded-md border border-blue-100 hover:bg-blue-100 transition">
+                    Export Report
+                </button>
+                <button class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200">
+                    <i data-lucide="help-circle" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-8 custom-scroll relative">
+            
+            <!-- TAB 1: RISK PROFILE OVERVIEW -->
+            <div x-show="activeTab === 'risk_profile'" x-transition.opacity class="space-y-6">
+                
+                <!-- Profile Configuration Section -->
+                <div class="bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
+                    <h2 class="text-xl font-bold text-slate-800 mb-6">Create Your Risk Profile</h2>
+                    <p class="text-sm text-slate-500 mb-6">Configure your jurisdiction's characteristics to tailor the toolkit guidance and strategy recommendations.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+                        <!-- Geographic Area -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Geographic Area</label>
+                            <select class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                <option value="">Select Geographic Area</option>
+                                <option value="rural">Rural</option>
+                                <option value="suburban">Suburban</option>
+                                <option value="urban">Urban</option>
+                            </select>
+                        </div>
+
+                        <!-- Event Location -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Event Location Type</label>
+                            <select class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                <option value="">Select Event Location</option>
+                                <option value="stadium">Stadium</option>
+                                <option value="concert">Concert Venue</option>
+                                <option value="bar_district">Bar/Entertainment District</option>
+                                <option value="restaurant">Restaurant/Dining</option>
+                                <option value="nightclub">Nightclub</option>
+                                <option value="transit_hub">Transit Hub</option>
+                                <option value="park_ride">Park-and-Ride</option>
+                                <option value="airport">Airport</option>
+                                <option value="none">No Specific Event Location</option>
+                            </select>
+                        </div>
+
+                        <!-- Implementation Agency -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Implementation Agency</label>
+                            <select class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                <option value="">Select Agency Type</option>
+                                <option value="shso">State Highway Safety Office (SHSO)</option>
+                                <option value="mpo">Metropolitan Planning Organization (MPO)</option>
+                                <option value="transit">Transit Agency</option>
+                                <option value="law_enforcement">Law Enforcement</option>
+                                <option value="health">Public Health Department</option>
+                                <option value="local_government">Local Government</option>
+                                <option value="nonprofit">Non-Profit Organization</option>
+                            </select>
+                        </div>
+
+                        <!-- Time of Travel -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Time of Travel</label>
+                            <select class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                <option value="">Select Time Period</option>
+                                <option value="peak_weekday">Peak Weekday (5PM-8PM)</option>
+                                <option value="evening_weekend">Evening Weekend (6PM-11PM)</option>
+                                <option value="late_night">Late Night (11PM-2AM)</option>
+                                <option value="early_morning">Early Morning (2AM-6AM)</option>
+                                <option value="event_dependent">Event-Dependent</option>
+                                <option value="all_hours">All Hours</option>
+                            </select>
+                        </div>
+
+                        <!-- Transportation Mode -->
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Primary Transportation Mode</label>
+                            <select class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                <option value="">Select Transportation Mode</option>
+                                <option value="personal_vehicle">Personal Vehicle</option>
+                                <option value="rideshare">Rideshare (Uber/Lyft)</option>
+                                <option value="public_transit">Public Transit</option>
+                                <option value="taxi">Taxi</option>
+                                <option value="shuttle">Shuttle Service</option>
+                                <option value="mixed">Mixed Modes</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Findings Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Primary Barrier</p>
+                                <h3 class="text-lg font-bold text-slate-800 mt-1">Resource Scarcity</h3>
+                            </div>
+                            <div class="p-2 bg-red-50 rounded-lg text-red-600">
+                                <i data-lucide="users" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">100% of transit agencies cited funding/staffing limits.</p>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">High Risk Time</p>
+                                <h3 class="text-lg font-bold text-slate-800 mt-1">11:00 PM - 2:00 AM</h3>
+                            </div>
+                            <div class="p-2 bg-orange-50 rounded-lg text-orange-600">
+                                <i data-lucide="clock" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">Correlates with bar closings & transit service gaps.</p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Behavioral Factor</p>
+                                <h3 class="text-lg font-bold text-slate-800 mt-1">"Sobering Up" Fallacy</h3>
+                            </div>
+                            <div class="p-2 bg-blue-50 rounded-lg text-blue-600">
+                                <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">Belief that transit ride allows time to sober up.</p>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Chart 1: Locations -->
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+                        <h3 class="font-semibold text-slate-800 mb-4">High-Risk Last-Leg Locations</h3>
+                        <div class="flex-1 relative flex items-center justify-center">
+                            <canvas id="riskChart" style="max-height: 250px;"></canvas>
+                        </div>
+                        <p class="text-xs text-center text-slate-400 mt-4">Source: Task 2 Technical Memorandum, Fig 11.</p>
+                    </div>
+
+                    <!-- Risk Simulator -->
+                    <div class="bg-slate-900 p-6 rounded-xl shadow-lg text-white">
+                        <h3 class="font-semibold text-white mb-1">Last-Leg Scenario Simulator</h3>
+                        <p class="text-xs text-slate-400 mb-6">Estimate risk based on survey variables.</p>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300">Distance to Home (Miles)</span>
+                                    <span x-text="riskFactors.distance" class="font-mono text-blue-300"></span>
+                                </div>
+                                <input type="range" min="1" max="20" step="1" x-model="riskFactors.distance" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-300">Time of Travel</span>
+                                    <span x-text="riskFactors.time" class="font-mono text-blue-300"></span>
+                                </div>
+                                <select x-model="riskFactors.time" class="w-full bg-slate-800 border border-slate-700 text-xs rounded p-2 text-white">
+                                    <option value="Peak (5PM-8PM)">Peak (5PM-8PM)</option>
+                                    <option value="Late (11PM-2AM)">Late (11PM-2AM) [High Risk]</option>
+                                    <option value="Event/Holiday">Event/Holiday [Critical]</option>
+                                </select>
+                            </div>
+
+                            <!-- New Factor based on TM Report -->
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-700">
+                                <div>
+                                    <span class="text-xs font-medium text-slate-200 block">Long Transit Ride Before Driving?</span>
+                                    <span class="text-[10px] text-slate-400">Simulates "Sobering Up Fallacy"</span>
+                                </div>
+                                <button 
+                                    @click="riskFactors.transit_leg = !riskFactors.transit_leg"
+                                    class="w-10 h-5 rounded-full p-1 transition-colors duration-200 focus:outline-none relative"
+                                    :class="riskFactors.transit_leg ? 'bg-red-500' : 'bg-slate-700'"
+                                >
+                                    <div class="bg-white w-3 h-3 rounded-full shadow-md transform transition-transform duration-200"
+                                         :class="riskFactors.transit_leg ? 'translate-x-5' : 'translate-x-0'"></div>
+                                </button>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-2">
+                                <span class="text-xs text-slate-300">Rideshare Available?</span>
+                                <button 
+                                    @click="riskFactors.rideshare = !riskFactors.rideshare"
+                                    class="w-10 h-5 rounded-full p-1 transition-colors duration-200 focus:outline-none relative"
+                                    :class="riskFactors.rideshare ? 'bg-emerald-500' : 'bg-slate-700'"
+                                >
+                                    <div class="bg-white w-3 h-3 rounded-full shadow-md transform transition-transform duration-200"
+                                         :class="riskFactors.rideshare ? 'translate-x-5' : 'translate-x-0'"></div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 pt-4 border-t border-slate-700">
+                            <div class="flex justify-between items-end">
+                                <span class="text-sm font-medium text-slate-300">Estimated Risk</span>
+                                <span class="text-2xl font-bold" :class="calculateRiskColor()" x-text="calculateRisk() + '%'"></span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
+                                <div class="h-full transition-all duration-500" :class="calculateRiskBarColor()" :style="`width: ${calculateRisk()}%`"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: STRATEGIES -->
+            <div x-show="activeTab === 'strategies'" x-transition.opacity class="space-y-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Intervention Strategies</h2>
+                        <p class="text-sm text-slate-500">Catalog of countermeasures identified in the Task 2 TM.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <template x-for="cat in ['All', 'Policy', 'Enforcement', 'Education', 'Partnership', 'Facility Improvement']">
+                            <button 
+                                @click="filterCategory = cat"
+                                class="px-3 py-1.5 rounded-md text-xs font-semibold transition-all"
+                                :class="filterCategory === cat ? 'bg-blue-600 text-white shadow-md' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'"
+                                x-text="cat"
+                            ></button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <template x-for="strategy in filteredStrategies" :key="strategy.id">
+                        <div class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col overflow-hidden group">
+                            <div class="h-1.5 w-full bg-slate-200">
+                                <div class="h-full transition-all duration-300 group-hover:bg-blue-500" :style="`width: ${strategy.impact * 20}%`"></div>
+                            </div>
+                            <div class="p-5 flex-1 flex flex-col">
+                                <div class="flex justify-between items-start mb-2">
+                                    <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded-full bg-slate-100 text-slate-600" x-text="strategy.category"></span>
+                                    <span class="text-[10px] font-bold px-2 py-1 rounded text-white" 
+                                          :class="strategy.type === 'Quick Win' ? 'bg-emerald-500' : (strategy.type === 'Major Project' ? 'bg-blue-500' : 'bg-slate-400')"
+                                          x-text="strategy.type"></span>
+                                </div>
+                                <h3 class="font-bold text-slate-800 mb-2 text-base" x-text="strategy.title"></h3>
+                                <p class="text-sm text-slate-500 mb-4 flex-1 leading-relaxed" x-text="strategy.description"></p>
+                                
+                                <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 mb-4 bg-slate-50 p-2 rounded">
+                                    <div>Impact: <span class="font-bold" x-text="strategy.impact"></span>/5</div>
+                                    <div>Feasibility: <span class="font-bold" x-text="strategy.feasibility"></span>/5</div>
+                                    <div>Adoption: <span class="font-bold" x-text="strategy.adoption"></span></div>
+                                    <div>Cost: <span class="font-bold" x-text="strategy.cost"></span></div>
+                                </div>
+
+                                <button class="w-full py-2 text-xs font-medium text-blue-700 bg-blue-50 rounded hover:bg-blue-100 transition border border-blue-100">
+                                    See Implementation Details
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- TAB 3: COMPARE STRATEGIES (NEW) -->
+            <div x-show="activeTab === 'compare'" x-transition.opacity class="space-y-3" x-data="comparisonData()">
+                
+                <!-- Strategy Selection Section -->
+                <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-lg mb-2">Select Strategies to Compare</h3>
+                    <p class="text-sm text-slate-500 mb-4">Choose up to 4 strategies to compare side-by-side.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <template x-for="strategy in strategies" :key="strategy.id">
+                            <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition">
+                                <input 
+                                    type="checkbox" 
+                                    x-model="selectedStrategies" 
+                                    :value="strategy.id"
+                                    @change="updateComparison()"
+                                    class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                >
+                                <div class="flex-1">
+                                    <p class="font-semibold text-slate-800 text-sm" x-text="strategy.title"></p>
+                                    <p class="text-xs text-slate-500" x-text="strategy.category"></p>
+                                </div>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="mt-3 flex items-center gap-2 text-sm text-slate-600">
+                        <span class="font-semibold" x-text="`Selected: ${selectedStrategies.length} / 4`"></span>
+                        <template x-if="selectedStrategies.length === 4">
+                            <span class="text-blue-600">(Maximum reached)</span>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Comparison Results Section -->
+                <template x-if="selectedStrategies.length > 0">
+                    <!-- Column Comparison Table -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+                        <h3 class="font-bold text-slate-800 text-lg mb-3">Side-by-Side Comparison</h3>
+                        <table class="w-full text-sm border-collapse min-w-max">
+                            <thead>
+                                <tr class="bg-slate-50">
+                                    <th class="p-3 text-left font-semibold text-slate-700 border border-slate-200">Metric</th>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <th class="p-3 text-center font-semibold text-slate-700 border border-slate-200 text-xs" 
+                                                x-text="getStrategyById(strategyId).title">
+                                            </th>
+                                        </template>
+                                    </template>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="p-3 font-semibold text-slate-800 border border-slate-200 bg-slate-50">Category</td>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <td class="p-3 text-center border border-slate-200 text-sm" x-text="getStrategyById(strategyId).category"></td>
+                                        </template>
+                                    </template>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-slate-800 border border-slate-200 bg-slate-50">Type</td>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <td class="p-3 text-center border border-slate-200">
+                                                <span class="px-2 py-0.5 rounded text-[10px] font-bold text-white"
+                                                      :class="getStrategyById(strategyId).type === 'Quick Win' ? 'bg-emerald-500' : (getStrategyById(strategyId).type === 'Major Project' ? 'bg-blue-500' : 'bg-slate-400')"
+                                                      x-text="getStrategyById(strategyId).type">
+                                                </span>
+                                            </td>
+                                        </template>
+                                    </template>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-slate-800 border border-slate-200 bg-slate-50">Impact Score</td>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <td class="p-3 text-center border border-slate-200 font-mono font-bold text-blue-600 text-sm" 
+                                                x-text="getStrategyById(strategyId).impact + '/5'">
+                                            </td>
+                                        </template>
+                                    </template>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-slate-800 border border-slate-200 bg-slate-50">Feasibility Score</td>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <td class="p-3 text-center border border-slate-200 font-mono font-bold text-emerald-600 text-sm" 
+                                                x-text="getStrategyById(strategyId).feasibility + '/5'">
+                                            </td>
+                                        </template>
+                                    </template>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-slate-800 border border-slate-200 bg-slate-50">Adoption Rate</td>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <td class="p-3 text-center border border-slate-200 font-mono text-sm" 
+                                                x-text="getStrategyById(strategyId).adoption">
+                                            </td>
+                                        </template>
+                                    </template>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-slate-800 border border-slate-200 bg-slate-50">Cost</td>
+                                    <template x-for="strategyId in selectedStrategies" :key="strategyId">
+                                        <template x-if="getStrategyById(strategyId)">
+                                            <td class="p-3 text-center border border-slate-200 font-mono text-sm" 
+                                                x-text="getStrategyById(strategyId).cost">
+                                            </td>
+                                        </template>
+                                    </template>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Comparison Chart -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                        <h3 class="font-bold text-slate-800 text-lg mb-3">Comparison Chart</h3>
+                        <div class="w-full h-72 relative">
+                            <canvas id="selectedComparisonChart"></canvas>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-if="selectedStrategies.length === 0">
+                    <div class="bg-slate-50 rounded-xl border border-slate-200 border-dashed p-6 text-center">
+                        <i data-lucide="info" class="w-10 h-10 text-slate-400 mx-auto mb-2"></i>
+                        <p class="text-slate-600 font-medium text-sm">Select strategies above to view comparison</p>
+                        <p class="text-xs text-slate-500 mt-1">Choose up to 4 strategies to compare side-by-side metrics and visualizations.</p>
+                    </div>
+                </template>
+
+                <!-- Full Matrix View (Always Visible) -->
+                <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-lg mb-2">All Strategies - Impact vs. Feasibility Matrix</h3>
+                    <p class="text-sm text-slate-500 mb-3">Visualizing trade-offs based on Survey Data (Figure 14). Bubble size represents current adoption rate.</p>
+                    <div class="flex gap-4 mb-4 text-xs">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 opacity-60"></span> Quick Wins</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-blue-500 opacity-60"></span> Major Projects</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-500 opacity-60"></span> Fill-ins</span>
+                    </div>
+                    <div class="w-full h-80 relative">
+                        <canvas id="matrixChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: RESOURCE LIBRARY -->
+            <div x-show="activeTab === 'resources'" x-transition.opacity class="space-y-6">
+                <div class="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-8 text-white shadow-lg">
+                    <h2 class="text-2xl font-bold mb-2">Resource Library</h2>
+                    <p class="text-blue-100 text-sm max-w-2xl">Based on survey feedback, the most requested resources are Case Studies (72%) and Partnership Guides (70%). Download them here.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- High Priority Resources -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                        <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-5 h-5 text-blue-500"></i> Case Studies (Top Request)
+                        </h3>
+                        <ul class="space-y-3">
+                            <li class="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition cursor-pointer group border border-transparent hover:border-slate-200">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-700 group-hover:text-blue-700">Minnesota "Joyride" Shuttle</p>
+                                    <p class="text-xs text-slate-400">Rural/Event-based intervention</p>
+                                </div>
+                                <i data-lucide="download" class="w-4 h-4 text-slate-400 group-hover:text-blue-600"></i>
+                            </li>
+                            <li class="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition cursor-pointer group border border-transparent hover:border-slate-200">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-700 group-hover:text-blue-700">King County Metro Partnership</p>
+                                    <p class="text-xs text-slate-400">Transit/Rideshare integration</p>
+                                </div>
+                                <i data-lucide="download" class="w-4 h-4 text-slate-400 group-hover:text-blue-600"></i>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                        <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Partnership Guides
+                        </h3>
+                        <ul class="space-y-3">
+                            <li class="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition cursor-pointer group border border-transparent hover:border-slate-200">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-700 group-hover:text-indigo-700">Venue Collaboration Template</p>
+                                    <p class="text-xs text-slate-400">Contracts & MOUs for venues</p>
+                                </div>
+                                <i data-lucide="download" class="w-4 h-4 text-slate-400 group-hover:text-indigo-600"></i>
+                            </li>
+                            <li class="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition cursor-pointer group border border-transparent hover:border-slate-200">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-700 group-hover:text-indigo-700">Rideshare Subsidy Playbook</p>
+                                    <p class="text-xs text-slate-400">Step-by-step setup guide</p>
+                                </div>
+                                <i data-lucide="download" class="w-4 h-4 text-slate-400 group-hover:text-indigo-600"></i>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- New: Data Tools -->
+                    <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm md:col-span-2">
+                        <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <i data-lucide="database" class="w-5 h-5 text-emerald-500"></i> Data Collection Tools
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="p-3 bg-emerald-50 rounded-lg border border-emerald-100 flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-bold text-emerald-800">Hotspot Mapping Tool</p>
+                                    <p class="text-xs text-emerald-600">Excel template for crash/arrest analysis</p>
+                                </div>
+                                <button class="px-3 py-1 bg-white text-emerald-700 text-xs font-bold rounded shadow-sm border border-emerald-100">XLSX</button>
+                            </div>
+                            <div class="p-3 bg-emerald-50 rounded-lg border border-emerald-100 flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-bold text-emerald-800">Intercept Survey Questions</p>
+                                    <p class="text-xs text-emerald-600">For transit stations & events</p>
+                                </div>
+                                <button class="px-3 py-1 bg-white text-emerald-700 text-xs font-bold rounded shadow-sm border border-emerald-100">PDF</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: IMPLEMENTATION GUIDE -->
+            <div x-show="activeTab === 'implementation'" x-transition.opacity class="space-y-6">
+                <div class="bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
+                    <h2 class="text-xl font-bold text-slate-800 mb-6">Implementation Roadmap</h2>
+                    <div class="space-y-4">
+                        <template x-for="(step, index) in steps">
+                            <div class="border border-slate-200 rounded-lg overflow-hidden">
+                                <button 
+                                    @click="toggleStep(index)"
+                                    class="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition text-left"
+                                >
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors"
+                                             :class="step.open ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'" x-text="index + 1"></div>
+                                        <span class="font-semibold text-slate-700" x-text="step.title"></span>
+                                    </div>
+                                    <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 transition-transform duration-200" :class="step.open ? 'rotate-180' : ''"></i>
+                                </button>
+                                <div x-show="step.open" x-collapse class="p-6 bg-white text-sm text-slate-600 leading-relaxed border-t border-slate-100">
+                                    <p x-text="step.content" class="mb-4"></p>
+                                    <div class="flex items-start gap-3 p-3 bg-blue-50 border border-blue-100 rounded-md">
+                                        <i data-lucide="check-circle" class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5"></i>
+                                        <div>
+                                            <strong class="text-blue-900 block text-xs uppercase tracking-wide mb-1">Recommended Action</strong>
+                                            <span x-text="step.action" class="text-blue-800"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 6: ABOUT (NEW) -->
+            <div x-show="activeTab === 'about'" x-transition.opacity class="space-y-6">
+              <div class="bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
+                <div class="flex items-start justify-between gap-6">
+                  <div>
+                    <h2 class="text-xl font-bold text-slate-800">About This Toolkit</h2>
+                    <p class="text-sm text-slate-500 mt-2 max-w-3xl">
+                      BTS-39 Toolkit supports agencies in reducing substance-impaired driving risk during the "last leg of the journey,"
+                      especially when travelers transition from transit, venues, or park-and-ride locations into personal vehicle travel.
+                    </p>
+                  </div>
+                  <div class="p-3 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                    <i data-lucide="info" class="w-6 h-6"></i>
+                  </div>
+                </div>
+
+                <!-- About the Project Section -->
+                <div class="mt-8 pt-8 border-t border-slate-200">
+                  <h3 class="text-lg font-bold text-slate-800 mb-4">About the Project</h3>
+                  <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                    <p>
+                      <strong>BTSCRP Project BTS-39: Toolkit for Reducing Substance-Impaired Driving for the Last Leg of the Journey</strong> is a 24-month national research initiative led by Texas State University (TXST), in collaboration with Portland State University (PSU) and Exponent, beginning July 1, 2025.
+                    </p>
+                    <p>
+                      This project addresses a critical safety challenge: substance-impaired driving that occurs during the final segment of a trip, particularly in suburban and rural areas where public transit and shared mobility options are limited. These settings present unique behavioral, environmental, and infrastructure-related risks that require context-sensitive and community-appropriate solutions.
+                    </p>
+                    <p>
+                      The project aims to improve understanding of the behavioral and contextual factors contributing to last-leg impaired driving, identify scalable evidence-based countermeasures through literature review and stakeholder engagement, and translate research findings into practical guidance for implementation.
+                    </p>
+                    <p>
+                      <strong>The primary audience includes State Highway Safety Offices (SHSOs), Metropolitan Planning Organizations (MPOs), and local transportation and public safety agencies.</strong>
+                    </p>
+                  </div>
+                </div>
+
+                <!-- About the Toolkit Section -->
+                <div class="mt-8 pt-8 border-t border-slate-200">
+                  <h3 class="text-lg font-bold text-slate-800 mb-4">About the Toolkit</h3>
+                  <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                    <p>
+                      The BTS-39 Toolkit is an interactive and customizable decision-support resource designed to assist agencies in identifying, evaluating, and implementing effective countermeasures to reduce substance-impaired driving at the end of trips.
+                    </p>
+                    <p>
+                      Grounded in research and real-world practice, the toolkit provides evidence-based countermeasure summaries, implementation guidance tailored to suburban and rural contexts, and illustrative examples to support policy and programmatic strategies.
+                    </p>
+                    <p>
+                      The toolkit is structured to guide practitioners from problem identification through implementation, ensuring that strategies are scalable, adaptable, and responsive to local conditions.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- How to Use Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Built From</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Task 2 Technical Memorandum</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      Strategy ratings, adoption levels, and key qualitative themes reflected in the dashboard widgets.
+                    </p>
+                  </div>
+
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">How To Use</p>
+                    <ul class="text-xs text-slate-600 mt-2 space-y-1 list-disc list-inside">
+                      <li>Start with <span class="font-semibold">Risk Profile</span> to understand context</li>
+                      <li>Browse <span class="font-semibold">Strategies</span> and filter by category</li>
+                      <li>Use <span class="font-semibold">Compare</span> to select a feasible, high-impact pilot</li>
+                      <li>Pull templates from the <span class="font-semibold">Resource Library</span></li>
+                      <li>Follow the <span class="font-semibold">Implementation Guide</span> roadmap</li>
+                    </ul>
+                  </div>
+
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Notes</p>
+                    <p class="text-xs text-slate-600 mt-2">
+                      This is a decision-support interface. It does not replace local policy, legal review, or operational constraints.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Version Info -->
+                <div class="mt-6 p-5 rounded-xl border border-slate-200 bg-white">
+                  <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Version</p>
+                  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mt-2">
+                    <p class="text-sm font-semibold text-slate-700">Prototype UI (Tailwind + Alpine.js + Chart.js)</p>
+                    <span class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 w-fit">
+                      READY FOR CONTENT HOOKUP
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-2">
+                    Next step: wire "Download" buttons and "Export Report" to real files/data endpoints.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 7: HOW TO USE -->
+            <div x-show="activeTab === 'how_to_use'" x-transition.opacity class="space-y-6">
+              <div class="bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
+                <div class="flex items-start justify-between gap-6">
+                  <div>
+                    <h2 class="text-xl font-bold text-slate-800">How to Use This Toolkit</h2>
+                    <p class="text-sm text-slate-500 mt-2 max-w-3xl">
+                      Follow this step-by-step guide to navigate and leverage all features of the BTS-39 Toolkit.
+                    </p>
+                  </div>
+                  <div class="p-3 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                    <i data-lucide="book-open" class="w-6 h-6"></i>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Step 1</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Risk Profile</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      Start with Risk Profile to understand the behavioral, environmental, and contextual factors contributing to substance-impaired driving in your jurisdiction.
+                    </p>
+                  </div>
+
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Step 2</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Browse Strategies</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      Explore evidence-based strategies and filter by category (Policy, Enforcement, Education, or Partnership) to find relevant solutions.
+                    </p>
+                  </div>
+
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Step 3</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Compare & Select</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      Use the Compare tab to evaluate impact vs. feasibility and select a feasible, high-impact strategy for your pilot program.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Step 4</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Resource Library</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      Pull templates, case studies, and implementation guides from the Resource Library to support your planning and execution.
+                    </p>
+                  </div>
+
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Step 5</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Implementation Guide</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      Follow the Implementation Guide roadmap to move from strategy selection through pilot launch and evaluation.
+                    </p>
+                  </div>
+
+                  <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Important</p>
+                    <p class="text-sm font-semibold text-slate-700 mt-1">Key Considerations</p>
+                    <p class="text-xs text-slate-500 mt-2">
+                      This toolkit is a decision-support interface. It does not replace local policy, legal review, or operational constraints.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
